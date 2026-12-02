@@ -213,7 +213,8 @@ body.red{filter:brightness(.8)}
     </section>
 
     <section class="band">
-      <h2 style="margin-bottom:12px">Next three nights</h2>
+      <h2 style="margin-bottom:4px">Next seven nights</h2>
+      <p class="mute sm" style="margin:0 0 10px">Forecasts more than 3–4 days out are less reliable, so check back as the night gets closer.</p>
       <div class="out" id="outlook"></div>
     </section>
 
@@ -422,12 +423,12 @@ function buildHours(){
 // ---------- data fetching ----------
 async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
 async function loadWeather(){
-  const base=`latitude=${loc.lat}&longitude=${loc.lon}&timezone=auto&forecast_days=4`;
+  const base=`latitude=${loc.lat}&longitude=${loc.lon}&timezone=auto&forecast_days=8`;
   const vars="temperature_2m,dew_point_2m,relative_humidity_2m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_gusts_10m";
   const u=`https://api.open-meteo.com/v1/forecast?${base}&temperature_unit=fahrenheit&wind_speed_unit=mph&hourly=`;
   let w;
   try{w=await getJSON(u+vars+",wind_speed_250hPa")}catch(e){w=await getJSON(u+vars)}
-  try{w.aq=await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?${base}&hourly=aerosol_optical_depth`)}catch(e){w.aq=null}
+  try{w.aq=await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?${base.replace("forecast_days=8","forecast_days=5")}&hourly=aerosol_optical_depth`)}catch(e){w.aq=null}
   return w;
 }
 const STATES={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",DC:"District of Columbia"};
@@ -622,7 +623,7 @@ function renderTable(nh){
 }
 function renderOutlook(hours,np){
   const out=[];
-  for(let i=0;i<3;i++){
+  for(let i=0;i<7;i++){
     const t0=nightStart(i),ev=nightEvents(t0,loc.lat,loc.lon),mid=(ev.set&&ev.rise)?(ev.set+ev.rise)/2:t0+12*3600e3,il=moonIllum(mid);
     const nh=nightHours(hours,t0,ev);
     if(nh.length>=6){const S=summarize(nh),[v,c]=verdict(S.ds);
