@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Clear Night – Astro Forecast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Saira+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field instrument for a cold night outside — terse, legible, no fluff.
+IDEA: an observer's log sheet crossed with a Clear Sky Chart: blue = good sky, white = cloud.
+PICTURE: tonight's timeline from sunset to sunrise, one cell per hour, with the moon beside the verdict.
+COLOUR and TYPE: night ink ground, cloud-white to deep-sky-blue scale, red-light accent; Saira Condensed + Inter.
+LAYOUT: location bar, verdict + timeline, tonight's pick, category cards, hourly log, 3-night outlook.
+*/
+:root{color-scheme:dark;--bg:#0a0c12;--panel:#121722;--panel2:#171d2b;--line:#252d40;--ink:#e9edf5;--mute:#8e97ab;--red:#ff5b4a;
+--s1:#d3d8e3;--s2:#9aa6bf;--s3:#6176a8;--s4:#2f56bb;--s5:#1a3fd2}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,h3{font-family:"Saira Condensed",sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:30px;letter-spacing:.01em}h2{font-size:26px}h3{font-size:20px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,14px)}
+.band{padding:22px 0}
+.mute{color:var(--mute)}.sm{font-size:13px}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 14px;cursor:pointer;font-weight:500;white-space:nowrap}
+button:hover{border-color:#3a4560}
+button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button.pri{background:var(--s4);border-color:var(--s4);color:#fff}
+input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0e121b;padding:0 12px;font-size:16px;width:100%}
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:rgba(10,12,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topin{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.search{display:flex;gap:8px;flex:1 1 340px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.locline{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-top:14px}
+.locline b{font-family:"Saira Condensed";font-size:24px;font-weight:600}
+#results{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#results:empty{display:none}
+.msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:#2a1414;border:1px solid #5a2622;color:#ffc9c2;font-size:14px}
+.msg:empty{display:none}
+.msg.ok{background:#121a2c;border-color:#26375e;color:#c9d6f5}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.moonbig{width:112px;height:112px}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.score{border-radius:12px;padding:12px;background:var(--panel2);border:1px solid var(--line)}
+.score .n{font-family:"Saira Condensed";font-size:46px;font-weight:700;line-height:1}
+.score .l{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;margin-top:6px}
+.go{background:#1a3fd2;color:#fff}.mid{background:#6176a8;color:#fff}.no{background:#d3d8e3;color:#141821}
+.win{margin-top:12px;font-size:15px}
+/* timeline */
+.tl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin-top:12px}
+.tl .c{display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.tl .b{height:30px;border-radius:5px}
+.tl .d{height:8px;border-radius:3px}
+.tl .m{height:8px;border-radius:3px}
+.tl .h{font-size:11px;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden}
+.rowlab{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.scale{display:inline-flex;gap:2px;vertical-align:-2px;margin-right:6px}.scale i{margin:0;width:10px}
+/* pick */
+.pick{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.pick .name{font-family:"Saira Condensed";font-size:clamp(32px,6vw,46px);font-weight:700;line-height:1.02;margin:4px 0 6px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.kv div{background:var(--panel2);border-radius:10px;padding:8px 10px}
+.kv b{display:block;font-size:18px;white-space:nowrap}
+.kv span{font-size:12px;color:var(--mute)}
+.alts{display:flex;flex-direction:column;gap:6px}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:14px}
+.alt b{font-weight:600}
+.pill{font-size:12px;color:var(--mute);white-space:nowrap}
+/* categories */
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.cat .big{font-family:"Saira Condensed";font-size:34px;font-weight:700;line-height:1.05;margin:6px 0 2px}
+.cat .sub{font-size:14px;color:var(--mute)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:10px}
+.bar{display:grid;grid-template-columns:44px minmax(0,1fr) 38px;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.bar .tr{height:8px;background:#0d1119;border-radius:4px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--s2);border-radius:4px}
+.bar span:last-child{text-align:right;color:var(--ink)}
+.dots{display:flex;gap:4px;margin-top:8px}.dots i{width:18px;height:8px;border-radius:3px;background:#232a3b}
+/* table */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th,td{padding:8px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mute);font-weight:500;background:var(--panel);position:sticky;top:0}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1}
+td.cell{text-align:center;font-weight:600;font-size:13px}
+tr.dark td:first-child{box-shadow:inset 3px 0 0 var(--s5)}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.out .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)}
+.out .row:last-child{border:0}
+.notes{font-size:14px;color:var(--mute);max-width:72ch}
+.notes summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:44px;display:flex;align-items:center}
+.empty{text-align:center;padding:48px 16px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mute);border-top-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* red night-vision mode */
+#redlayer{position:fixed;inset:0;background:#ff1a00;mix-blend-mode:multiply;pointer-events:none;z-index:50;display:none}
+body.red #redlayer{display:block}
+body.red{filter:brightness(.8)}
+@media(max-width:820px){.hero,.pick{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){h1{font-size:26px}.search{flex-basis:100%}.acts{width:100%}.acts button{flex:1}.moonbig{width:88px;height:88px}.score .n{font-size:40px}.kv b{font-size:16px}.tl .h{font-size:9px}.rowlab{grid-template-columns:62px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="redlayer"></div>
+<header class="top">
+  <div class="wrap topin">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#1a3fd2"/><path d="M15 2a13 13 0 0 1 0 26a9 13 0 0 0 0-26z" fill="#e9edf5"/><circle cx="23" cy="7" r="1.4" fill="#ff5b4a"/></svg>
+      <h1>Clear Night</h1>
+    </div>
+    <form class="search" id="sform" autocomplete="off">
+      <input id="q" type="search" placeholder="City, State (e.g. Elmira, NY)" aria-label="City and state">
+      <button class="pri" type="submit">Search</button>
+    </form>
+    <div class="acts">
+      <button id="gps" type="button" title="Use GPS for your exact location">📍 Use GPS</button>
+      <button id="refresh" type="button">↻ Refresh</button>
+      <button id="redbtn" type="button" aria-pressed="false">Red light</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="results"></div>
+  <div id="msg" class="msg" role="status"></div>
+  <div class="locline" id="locline" hidden><b id="locname"></b><span class="mute sm" id="loccoord"></span><span class="mute sm" id="updated"></span></div>
+
+  <section id="emptyState" class="empty band">
+    <h2>What's the sky doing tonight?</h2>
+    <p class="mute">Tap <b>Use GPS</b> for your exact spot, or search a city and state.</p>
+  </section>
+
+  <div id="app" hidden>
+    <section class="band hero">
+      <div class="card">
+        <div class="verdict">
+          <svg id="moonsvg" class="moonbig" viewBox="-52 -52 104 104" role="img" aria-label="Moon phase"></svg>
+          <div>
+            <div class="mute sm" id="nightlabel">Tonight</div>
+            <h2 id="phaseName"></h2>
+            <div class="mute sm" id="phaseSub"></div>
+          </div>
+        </div>
+        <div class="scores">
+          <div class="score"><div class="l">Deep sky</div><div class="n" id="dsN">–</div><span class="tag" id="dsT"></span></div>
+          <div class="score"><div class="l">Milky Way</div><div class="n" id="mwN">–</div><span class="tag" id="mwT"></span></div>
+        </div>
+        <div class="win" id="window"></div>
+      </div>
+      <div class="card">
+        <h3>Tonight, sunset to sunrise</h3>
+        <div class="mute sm" id="sunline"></div>
+        <div style="margin-top:6px">
+          <div class="rowlab"><span>Imaging score</span><div class="tl" id="tlScore"></div></div>
+          <div class="rowlab"><span>Cloud cover</span><div class="tl" id="tlCloud"></div></div>
+          <div class="rowlab"><span>Darkness</span><div class="tl" id="tlDark"></div></div>
+          <div class="rowlab"><span>Moon up</span><div class="tl" id="tlMoon"></div></div>
+          <div class="rowlab"><span></span><div class="tl" id="tlHour"></div></div>
+        </div>
+        <div class="legend">
+          <span><span class="scale"><i style="background:var(--s1)"></i><i style="background:var(--s2)"></i><i style="background:var(--s3)"></i><i style="background:var(--s4)"></i><i style="background:var(--s5)"></i></span>poor → excellent</span>
+          <span><i style="background:#e9edf5"></i>overcast</span>
+          <span><i style="background:#f2c46b"></i>moon above horizon</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band card" id="pickCard">
+      <div class="pick">
+        <div>
+          <div class="mute sm">Best target to photograph tonight</div>
+          <div class="name" id="pName"></div>
+          <div class="mute" id="pType"></div>
+          <div class="kv">
+            <div><span>Best time</span><b id="pTime"></b></div>
+            <div><span>Altitude</span><b id="pAlt"></b></div>
+            <div><span>Look</span><b id="pDir"></b></div>
+          </div>
+          <p id="pWhy" style="margin:0 0 8px"></p>
+          <p class="mute sm" id="pTip" style="margin:0"></p>
+        </div>
+        <div>
+          <div class="mute sm" style="margin-bottom:8px">Also good tonight</div>
+          <div class="alts" id="pAlts"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <h2 style="margin-bottom:12px">Conditions while it's dark</h2>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <section class="band">
+      <h2 style="margin-bottom:4px">Hour by hour</h2>
+      <p class="mute sm" style="margin:0 0 10px">Seeing and transparency on a 1–5 scale (5 is best). Blue-edged rows are full astronomical darkness.</p>
+      <div class="scroll"><table id="hourly"></table></div>
+    </section>
+
+    <section class="band">
+      <h2 style="margin-bottom:12px">Next three nights</h2>
+      <div class="out" id="outlook"></div>
+    </section>
+
+    <section class="band notes">
+      <details>
+        <summary>How these numbers are worked out</summary>
+        <p>Weather comes from Open-Meteo (temperature, dew point, humidity, cloud cover at low, mid and high levels, visibility, surface wind and jet-stream wind at 250 hPa) plus its air-quality model for aerosols. Seeing is estimated from jet-stream speed and surface wind and gusts. Transparency is estimated from humidity, thin high cloud, aerosol optical depth and visibility. These are estimates, the same idea Clear Sky Chart and Astrospheric use, so treat a 4 versus 5 as close.</p>
+        <p>The sun, moon, planets and target positions are calculated on your phone. The deep-sky score weighs clear sky, transparency, seeing, darkness and moonlight. The Milky Way score also needs the galactic core above the horizon during full darkness, which from the northern US happens roughly March to October.</p>
+        <p>Dew risk compares air temperature to dew point: within 3°F means optics will fog fast, so plan on dew heaters.</p>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+// ---------- helpers ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// ---------- astronomy (ASTRO-START) ----------
+const PI=Math.PI,rad=PI/180,dayMs=864e5,J2000=2451545,OBL=rad*23.4397;
+const days=ms=>ms/dayMs+2440587.5-J2000;
+const sidereal=(d,lng)=>rad*(280.16+360.9856235*d)+lng*rad;
+function altAz(ra,dec,ms,lat,lng){
+  const d=days(ms),H=sidereal(d,lng)-ra,phi=lat*rad;
+  const alt=Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H));
+  const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi))+PI;
+  return{alt:alt/rad,az:((az/rad)%360+360)%360};
+}
+function sunEq(ms){
+  const d=days(ms),M=rad*(357.5291+0.98560028*d);
+  const C=rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M));
+  const L=M+C+rad*102.9372+PI;
+  return{ra:Math.atan2(Math.sin(L)*Math.cos(OBL),Math.cos(L)),dec:Math.asin(Math.sin(OBL)*Math.sin(L)),dist:149598000};
+}
+function moonEq(ms){
+  const d=days(ms),L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.229350*d);
+  const l=L+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(F),dist=385001-20905*Math.cos(M);
+  return{ra:Math.atan2(Math.sin(l)*Math.cos(OBL)-Math.tan(b)*Math.sin(OBL),Math.cos(l)),dec:Math.asin(Math.sin(b)*Math.cos(OBL)+Math.cos(b)*Math.sin(OBL)*Math.sin(l)),dist};
+}
+function moonIllum(ms){
+  const s=sunEq(ms),m=moonEq(ms);
+  const phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra));
+  const inc=Math.atan2(s.dist*Math.sin(phi),m.dist-s.dist*Math.cos(phi));
+  const ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+  return{frac:(1+Math.cos(inc))/2,phase:0.5+0.5*inc*(ang<0?-1:1)/PI};
+}
+const sunAlt=(ms,lat,lng)=>{const s=sunEq(ms);return altAz(s.ra,s.dec,ms,lat,lng).alt};
+const moonPos=(ms,lat,lng)=>{const m=moonEq(ms),p=altAz(m.ra,m.dec,ms,lat,lng);p.alt-=0.95*Math.cos(p.alt*rad);p.ra=m.ra;p.dec=m.dec;return p};
+function phaseName(p){
+  if(p<0.025||p>0.975)return"New Moon";if(p<0.235)return"Waxing Crescent";if(p<0.265)return"First Quarter";
+  if(p<0.485)return"Waxing Gibbous";if(p<0.515)return"Full Moon";if(p<0.735)return"Waning Gibbous";if(p<0.765)return"Last Quarter";return"Waning Crescent";
+}
+function nextPhases(ms){
+  let prev=moonIllum(ms).phase,full=null,nw=null;
+  for(let t=ms+3600e3;t<ms+32*dayMs&&(!full||!nw);t+=3600e3){
+    const p=moonIllum(t).phase;
+    if(!full&&prev<0.5&&p>=0.5)full=t;
+    if(!nw&&prev>0.9&&p<0.1)nw=t;
+    prev=p;
+  }
+  return{full,nw};
+}
+// planets: JPL approximate Keplerian elements (J2000, 1800–2050)
+const PL={
+  Venus:[0.72333566,0.00677672,3.39467605,181.9790995,131.60246718,76.67984255,0.0000039,-0.00004107,-0.0007889,58517.81538729,0.00268329,-0.27769418],
+  Earth:[1.00000261,0.01671123,-0.00001531,100.46457166,102.93768193,0,0.00000562,-0.00004392,-0.01294668,35999.37244981,0.32327364,0],
+  Mars:[1.52371034,0.0933941,1.84969142,-4.55343205,-23.94362959,49.55953891,0.00001847,0.00007882,-0.00813131,19140.30268499,0.44441088,-0.29257343],
+  Jupiter:[5.202887,0.04838624,1.30439695,34.39644051,14.72847983,100.47390909,-0.00011607,-0.00013253,-0.00183714,3034.74612775,0.21252668,0.20469106],
+  Saturn:[9.53667594,0.05386179,2.48599187,49.95424423,92.59887831,113.66242448,-0.0012506,-0.00050991,0.00193609,1222.49362201,-0.41897216,-0.28867794]
+};
+function helio(name,T){
+  const k=PL[name],a=k[0]+k[6]*T,e=k[1]+k[7]*T,I=(k[2]+k[8]*T)*rad,L=k[3]+k[9]*T,wp=k[4]+k[10]*T,N=(k[5]+k[11]*T)*rad;
+  const w=wp*rad-N;let M=((L-wp)%360)*rad,E=M;
+  for(let i=0;i<8;i++)E=E-(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+  const xp=a*(Math.cos(E)-e),yp=a*Math.sqrt(1-e*e)*Math.sin(E);
+  const cw=Math.cos(w),sw=Math.sin(w),cN=Math.cos(N),sN=Math.sin(N),cI=Math.cos(I),sI=Math.sin(I);
+  return[(cw*cN-sw*sN*cI)*xp+(-sw*cN-cw*sN*cI)*yp,(cw*sN+sw*cN*cI)*xp+(-sw*sN+cw*cN*cI)*yp,sw*sI*xp+cw*sI*yp];
+}
+function planetEq(name,ms){
+  const T=days(ms)/36525,p=helio(name,T),E=helio("Earth",T);
+  const x=p[0]-E[0],y=p[1]-E[1],z=p[2]-E[2],eps=23.43928*rad;
+  const ye=y*Math.cos(eps)-z*Math.sin(eps),ze=y*Math.sin(eps)+z*Math.cos(eps);
+  return{ra:Math.atan2(ye,x),dec:Math.atan2(ze,Math.hypot(x,ye)),dist:Math.hypot(x,y,z)};
+}
+const sep=(r1,d1,r2,d2)=>Math.acos(clamp(Math.sin(d1)*Math.sin(d2)+Math.cos(d1)*Math.cos(d2)*Math.cos(r1-r2),-1,1))/rad;
+// night events for the night that starts at local noon t0 (UTC ms)
+function nightEvents(t0,lat,lng){
+  const ev={},step=5*60e3;let pa=sunAlt(t0,lat,lng),pm=moonPos(t0,lat,lng).alt;
+  for(let t=t0+step;t<=t0+dayMs;t+=step){
+    const a=sunAlt(t,lat,lng),m=moonPos(t,lat,lng).alt;
+    const cross=(lim,dn,up)=>{if(pa>=lim&&a<lim&&!ev[dn])ev[dn]=t;if(pa<lim&&a>=lim&&!ev[up]&&ev[dn])ev[up]=t};
+    cross(-0.833,"set","rise");cross(-6,"civD","civA");cross(-12,"nauD","nauA");cross(-18,"astD","astA");
+    const night=ev.set&&!ev.rise;
+    if(night&&pm<0.13&&m>=0.13&&!ev.mrise)ev.mrise=t;
+    if(night&&pm>=0.13&&m<0.13&&!ev.mset)ev.mset=t;
+    pa=a;pm=m;
+  }
+  return ev;
+}
+// ---------- (ASTRO-END) ----------
+
+// ---------- target catalog ----------
+// name, catalog id, RA hours, Dec deg, magnitude, type, focal length, tip
+const DSO=[
+["Andromeda Galaxy","M31",0.712,41.27,3.4,"galaxy","135–300 mm","Huge and bright. Even a 135 mm lens on a tracker shows the dust lanes; stack 2–3 hours if you can."],
+["Orion Nebula","M42",5.588,-5.39,4.0,"emission","200–600 mm","Bright core burns out fast. Mix short (10–30 s) and long subs, then blend for the Trapezium detail."],
+["Pleiades","M45",3.79,24.12,1.6,"reflection","135–400 mm","The blue dust needs dark, moonless sky and lots of total exposure; diffraction spikes look great here."],
+["Triangulum Galaxy","M33",1.564,30.66,5.7,"galaxy","400–800 mm","Low surface brightness. Needs a dark site and 3+ hours to bring out the pink HII regions."],
+["Bode's & Cigar Galaxies","M81/M82",9.926,69.07,6.9,"galaxy","500–1000 mm","A pair in one frame. Circumpolar from the northern US, so it's up all night."],
+["Whirlpool Galaxy","M51",13.498,47.2,8.4,"galaxy","800 mm+","Small. Use your longest focal length and good seeing nights."],
+["Pinwheel Galaxy","M101",14.053,54.35,7.9,"galaxy","600 mm+","Faint, face-on spiral; transparency matters more than seeing."],
+["Hercules Cluster","M13",16.695,36.46,5.8,"globular","600 mm+","Short subs keep the core from blowing out. A great target when the moon is bright."],
+["Lagoon Nebula","M8",18.06,-24.38,6.0,"emission","300–600 mm","Sits low in the south. Shoot it when it crosses the meridian."],
+["Trifid Nebula","M20",18.04,-23.03,6.3,"emission","500–800 mm","Frame it with the Lagoon at about 300 mm for a classic pair."],
+["Eagle Nebula","M16",18.31,-13.78,6.0,"emission","600 mm+","Pillars of Creation. Narrowband (Ha/OIII) cuts through moonlight."],
+["Omega Nebula","M17",18.35,-16.18,6.0,"emission","500 mm+","Bright and forgiving. A good first summer nebula."],
+["Dumbbell Nebula","M27",19.993,22.72,7.5,"planetary","600 mm+","Bright planetary. An OIII filter brings out the outer shell."],
+["Ring Nebula","M57",18.893,33.03,8.8,"planetary","1000 mm+","Tiny. Needs long focal length and steady seeing."],
+["North America Nebula","NGC 7000",20.98,44.33,4.0,"emission","50–200 mm","Huge. A dual-band filter on a one-shot color camera works even with some moon."],
+["Elephant's Trunk","IC 1396",21.65,57.5,3.5,"emission","200–400 mm","Hydrogen-rich. Great narrowband target near the moon."],
+["Veil Nebula","NGC 6960",20.76,30.7,7.0,"snr","135–400 mm","Supernova remnant. OIII brings out the blue filaments."],
+["Horsehead & Flame","IC 434",5.68,-2.46,6.8,"emission","300–600 mm","Keep Alnitak just out of frame or under control; Ha filter helps a lot."],
+["Rosette Nebula","NGC 2237",6.53,4.95,4.8,"emission","300–500 mm","Big, bright, round. Ideal for a Ha or dual-band filter."],
+["Heart Nebula","IC 1805",2.55,61.45,6.5,"emission","135–300 mm","Pair it with the Soul Nebula at 135 mm. Circumpolar."],
+["Double Cluster","NGC 869/884",2.33,57.13,3.7,"cluster","200–400 mm","Colorful stars and easy to frame. Works in moonlight."],
+["California Nebula","NGC 1499",4.05,36.37,6.0,"emission","135–300 mm","Faint to the eye, but it pops in Ha."],
+["Crab Nebula","M1",5.575,22.01,8.4,"snr","1000 mm+","Small supernova remnant. Use your longest scope."],
+["Beehive Cluster","M44",8.67,19.67,3.7,"cluster","200–400 mm","Wide, bright cluster. Fine on a moonlit night."],
+["Great Globular M3","M3",13.703,28.38,6.2,"globular","600 mm+","Spring globular; short subs."],
+["Sombrero Galaxy","M104",12.666,-11.62,8.0,"galaxy","1000 mm+","Edge-on with a dust lane. Low from the northern US, so catch it at the meridian."],
+["Leo Triplet","M65/M66",11.32,13.1,9.3,"galaxy","600–800 mm","Three galaxies in one frame."],
+["Pacman Nebula","NGC 281",0.88,56.62,7.4,"emission","600 mm+","Strong in Ha and OIII. Narrowband-friendly."],
+["Bubble Nebula","NGC 7635",23.34,61.2,10,"emission","800 mm+","Pair with M52 at medium focal lengths."],
+["Iris Nebula","NGC 7023",21.03,68.17,6.8,"reflection","600 mm+","Blue reflection nebula with dark dust; needs a moonless sky."],
+["Cocoon Nebula","IC 5146",21.89,47.27,7.2,"emission","600 mm+","Sits at the end of a long dark nebula."],
+["Sculptor Galaxy","NGC 253",0.793,-25.29,7.1,"galaxy","400–800 mm","Bright but low in the south from the US."]
+];
+const SENS={galaxy:.9,reflection:.9,emission:.38,snr:.45,planetary:.5,cluster:.3,globular:.35};
+const TYPE={galaxy:"Galaxy",reflection:"Reflection nebula",emission:"Emission nebula",snr:"Supernova remnant",planetary:"Planetary nebula",cluster:"Open cluster",globular:"Globular cluster"};
+const PLANETS={Jupiter:{w:1.05,tip:"Planetary video: shoot a few thousand frames at high frame rate and stack the best 10–20%. Watch for the Great Red Spot and moon shadows."},
+Saturn:{w:.97,tip:"Long focal length (2000 mm+ with a Barlow), short video captures, stack the sharpest frames. Seeing decides everything."},
+Mars:{w:.9,tip:"Small disk. Needs excellent seeing and a long focal length; best near opposition."},
+Venus:{w:.6,tip:"Shoot during twilight, when it's highest and the glare is lower."}};
+const GC={ra:17.761*15*rad,dec:-29.0*rad};
+const compass=az=>["N","NE","E","SE","S","SW","W","NW"][Math.round(az/45)%8];
+
+// ---------- state & time ----------
+let loc=store.get("cn-loc"),wx=null,off=0;
+const fmtT=ms=>{const d=new Date(ms+off*1000);let h=d.getUTCHours(),m=d.getUTCMinutes();const ap=h<12?"AM":"PM";h=h%12||12;return h+":"+String(m).padStart(2,"0")+" "+ap};
+const fmtH=ms=>{const d=new Date(ms+off*1000);let h=d.getUTCHours();return(h%12||12)+(h<12?"a":"p")};
+const fmtD=ms=>new Date(ms+off*1000).toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"});
+function nightStart(i){ // local noon UTC ms starting tonight's night (+i nights)
+  const n=new Date(Date.now()+off*1000);let y=n.getUTCFullYear(),mo=n.getUTCMonth(),d=n.getUTCDate();
+  if(n.getUTCHours()<10)d-=1; // early morning still counts as last night
+  return Date.UTC(y,mo,d+i,12)-off*1000;
+}
+
+// ---------- weather → astro metrics ----------
+function seeingOf(h){
+  let s=5;const j=h.jet;
+  if(j!=null){if(j>110)s-=2.5;else if(j>85)s-=2;else if(j>65)s-=1.5;else if(j>45)s-=1;else if(j>30)s-=.5}
+  if(h.wind>18)s-=1;else if(h.wind>10)s-=.5;
+  if(h.gust>25)s-=.5;
+  return clamp(Math.round(s),1,5);
+}
+function transpOf(h){
+  let s=5;
+  if(h.rh>92)s-=2;else if(h.rh>85)s-=1.5;else if(h.rh>75)s-=1;else if(h.rh>60)s-=.5;
+  if(h.hi>50)s-=2;else if(h.hi>20)s-=1;
+  if(h.aod!=null){if(h.aod>.35)s-=1.5;else if(h.aod>.2)s-=1;else if(h.aod>.1)s-=.5}
+  if(h.vis!=null){if(h.vis<5)s-=2;else if(h.vis<10)s-=1}
+  return clamp(Math.round(s),1,5);
+}
+const darkF=a=>a<=-18?1:a<=-15?.75:a<=-12?.5:a<=-6?.15:0;
+function scoreHour(h){
+  const clear=Math.pow(1-h.cloud/100,1.6);
+  const mf=h.moonAlt>0?1-.55*h.ill*Math.min(1,(h.moonAlt+5)/25):1;
+  h.ds=Math.round(100*clear*(.55+.45*(h.transp-1)/4)*(.85+.15*(h.seeing-1)/4)*mf*darkF(h.sun));
+  const mfw=h.moonAlt>0?1-.9*Math.min(1,h.ill*1.6)*Math.min(1,(h.moonAlt+5)/20):1;
+  const dk=h.sun<=-18?1:h.sun<=-15?.4:0;
+  const core=clamp((h.core-5)/20,0,1);
+  h.mwBand=100*clear*(.4+.6*(h.transp-1)/4)*mfw*dk;
+  h.mw=Math.round(h.mwBand*core);
+}
+function buildHours(){
+  const H=wx.hourly,u=wx.hourly_units||{},out=[];
+  const visKm=v=>v==null?null:(String(u.visibility||"").includes("ft")?v*0.0003048:v/1000);
+  const aq={};if(wx.aq){wx.aq.hourly.time.forEach((t,i)=>aq[t]=wx.aq.hourly.aerosol_optical_depth[i])}
+  H.time.forEach((t,i)=>{
+    const [dt,tm]=t.split("T"),[y,mo,d]=dt.split("-").map(Number),hh=+tm.slice(0,2);
+    const ms=Date.UTC(y,mo-1,d,hh)-off*1000;
+    const mp=moonPos(ms,loc.lat,loc.lon),il=moonIllum(ms),g=altAz(GC.ra,GC.dec,ms,loc.lat,loc.lon);
+    const h={t:ms,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],rh:H.relative_humidity_2m[i],cloud:H.cloud_cover[i],lo:H.cloud_cover_low[i],mid:H.cloud_cover_mid[i],hi:H.cloud_cover_high[i],
+      vis:visKm(H.visibility?.[i]),wind:H.wind_speed_10m[i],gust:H.wind_gusts_10m?.[i]??0,jet:H.wind_speed_250hPa?.[i]??null,aod:aq[t]??null,
+      sun:sunAlt(ms,loc.lat,loc.lon),moonAlt:mp.alt,ill:il.frac,core:g.alt};
+    if(h.cloud==null)return;
+    h.seeing=seeingOf(h);h.transp=transpOf(h);scoreHour(h);out.push(h);
+  });
+  return out;
+}
+
+// ---------- data fetching ----------
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function loadWeather(){
+  const base=`latitude=${loc.lat}&longitude=${loc.lon}&timezone=auto&forecast_days=4`;
+  const vars="temperature_2m,dew_point_2m,relative_humidity_2m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_gusts_10m";
+  const u=`https://api.open-meteo.com/v1/forecast?${base}&temperature_unit=fahrenheit&wind_speed_unit=mph&hourly=`;
+  let w;
+  try{w=await getJSON(u+vars+",wind_speed_250hPa")}catch(e){w=await getJSON(u+vars)}
+  try{w.aq=await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?${base}&hourly=aerosol_optical_depth`)}catch(e){w.aq=null}
+  return w;
+}
+const STATES={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",DC:"District of Columbia"};
+const abbr=name=>Object.keys(STATES).find(k=>STATES[k]===name)||name;
+function msg(t,ok){const m=$("msg");m.textContent=t||"";m.className="msg"+(ok?" ok":"")}
+async function search(q){
+  q=q.trim();if(!q)return;
+  const parts=q.split(",").map(s=>s.trim()).filter(Boolean);
+  const city=parts[0];let st=(parts[1]||"").replace(/\./g,"");
+  const stName=STATES[st.toUpperCase()]||Object.values(STATES).find(v=>v.toLowerCase()===st.toLowerCase())||"";
+  msg("Searching…",true);$("results").innerHTML="";
+  try{
+    const r=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=20&language=en&format=json`);
+    let list=r.results||[];
+    if(stName)list=list.filter(x=>x.admin1===stName);
+    else if(st)list=list.filter(x=>(x.admin1||"").toLowerCase().startsWith(st.toLowerCase())||(x.country||"").toLowerCase().startsWith(st.toLowerCase()));
+    if(!list.length){msg(`Couldn't find "${q}". Try "City, ST", like Elmira, NY.`);return}
+    msg("");
+    if(list.length===1)return setLoc(toLoc(list[0]));
+    $("results").innerHTML=list.slice(0,6).map((x,i)=>`<button type="button" data-i="${i}">${esc(x.name)}, ${esc(x.country_code==="US"?abbr(x.admin1):(x.admin1?x.admin1+", ":"")+x.country)}</button>`).join("");
+    $("results").onclick=e=>{const b=e.target.closest("button");if(b){$("results").innerHTML="";setLoc(toLoc(list[+b.dataset.i]))}};
+  }catch(e){msg("Search failed. Check your connection, then try again.")}
+}
+const toLoc=x=>({name:x.name+", "+(x.country_code==="US"?abbr(x.admin1):(x.admin1||x.country||"")),lat:+x.latitude.toFixed(4),lon:+x.longitude.toFixed(4)});
+function gps(){
+  if(!navigator.geolocation){msg("This browser doesn't support GPS. Search a city instead.");return}
+  msg("Getting your GPS position…",true);
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const lat=+p.coords.latitude.toFixed(4),lon=+p.coords.longitude.toFixed(4);let name="My location";
+    try{const r=await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+      const c=r.city||r.locality,s=r.principalSubdivisionCode?r.principalSubdivisionCode.split("-").pop():r.principalSubdivision;
+      if(c)name=c+(s?", "+s:"")}catch(e){}
+    msg("");setLoc({name,lat,lon,gps:true});
+  },err=>{
+    msg(err.code===1?"Location permission was blocked. Allow location for this page in your browser settings, or search a city.":"Couldn't get a GPS fix. Try again outside, or search a city.");
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+}
+function setLoc(l){loc=l;store.set("cn-loc",l);refresh()}
+async function refresh(){
+  if(!loc)return;
+  $("emptyState").hidden=true;$("locline").hidden=false;
+  $("locname").textContent=loc.name;
+  $("loccoord").textContent=`${loc.lat.toFixed(4)}°, ${loc.lon.toFixed(4)}°${loc.gps?" · GPS":""}`;
+  $("updated").innerHTML='<span class="spin"></span>Updating…';
+  $("refresh").disabled=true;
+  try{wx=await loadWeather();off=wx.utc_offset_seconds||0;msg("")}
+  catch(e){wx=null;off=Math.round(loc.lon/15)*3600;msg("Weather couldn't load (offline or blocked). Moon, darkness and targets below are still calculated; tap Refresh to try again.")}
+  $("refresh").disabled=false;
+  render();
+  $("updated").textContent="Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+}
+
+// ---------- rendering ----------
+const sc=v=>`var(--s${clamp(Math.round(v),1,5)})`;
+const sc100=v=>sc(1+v/25);
+const verdict=v=>v>=65?["Go","go"]:v>=40?["Marginal","mid"]:["Stay in","no"];
+const SEEL=["","Bad","Poor","Average","Good","Excellent"];
+function moonSVG(p){
+  const R=48,t=Math.cos(2*PI*p),rx=Math.abs(t)*R,wax=p<0.5;
+  let d;
+  if(wax)d=`M0 ${-R} A${R} ${R} 0 0 1 0 ${R} A${rx} ${R} 0 0 ${t>0?0:1} 0 ${-R}Z`;
+  else d=`M0 ${-R} A${R} ${R} 0 0 0 0 ${R} A${rx} ${R} 0 0 ${t>0?1:0} 0 ${-R}Z`;
+  return `<circle r="${R}" fill="#1b2130" stroke="#2c3550"/><path d="${d}" fill="#eef0f4"/>`;
+}
+function nightHours(hours,t0,ev){
+  const a=ev.set||t0+6*3600e3,b=ev.rise||t0+18*3600e3;
+  return hours.filter(h=>h.t>=a-1800e3&&h.t<=b+1800e3);
+}
+function summarize(nh){
+  let dark=nh.filter(h=>h.sun<=-18);if(!dark.length)dark=nh.filter(h=>h.sun<=-12);if(!dark.length)dark=nh;
+  const avg=k=>dark.reduce((s,h)=>s+h[k],0)/(dark.length||1);
+  const top=k=>{const v=dark.map(h=>h[k]).sort((a,b)=>b-a).slice(0,3);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+  // best window: longest run of ds>=55
+  let best=null,cur=null;
+  nh.forEach(h=>{if(h.ds>=55){cur=cur||{s:h.t,e:h.t,n:0};cur.e=h.t+3600e3;cur.n++;if(!best||cur.n>best.n)best={...cur}}else cur=null});
+  const coreMax=Math.max(...dark.map(h=>h.core));
+  return{dark,ds:Math.round(top("ds")),mw:Math.round(top("mw")),band:Math.round(top("mwBand")),cloud:avg("cloud"),lo:avg("lo"),mid:avg("mid"),hi:avg("hi"),
+    seeing:avg("seeing"),transp:avg("transp"),rh:avg("rh"),jet:avg("jet"),aod:dark.some(h=>h.aod!=null)?avg("aod"):null,
+    tmin:Math.min(...dark.map(h=>h.temp)),dew:avg("dew"),spread:Math.min(...dark.map(h=>h.temp-h.dew)),wind:avg("wind"),best,coreMax};
+}
+function bestTargets(t0,ev,hours){
+  const a=ev.nauD||ev.set||t0+7*3600e3,b=ev.nauA||ev.rise||t0+17*3600e3;
+  const samples=[];
+  for(let t=(ev.civD||a);t<=(ev.civA||b);t+=15*60e3){
+    const s=sunAlt(t,loc.lat,loc.lon);if(s>-8)continue;
+    const m=moonPos(t,loc.lat,loc.lon),il=moonIllum(t).frac;
+    let clear=1;if(hours.length){const h=hours.reduce((p,c)=>Math.abs(c.t-t)<Math.abs(p.t-t)?c:p);clear=.3+.7*Math.pow(1-h.cloud/100,1.5)}
+    samples.push({t,s,m,il,clear});
+  }
+  const res=[];
+  const altS=alt=>Math.pow(clamp((alt-15)/45,0,1),.7);
+  DSO.forEach(o=>{
+    const ra=o[2]*15*rad,dec=o[3]*rad;let bv=0,bt=null;
+    samples.forEach(S=>{
+      if(S.s>-14)return;const p=altAz(ra,dec,S.t,loc.lat,loc.lon);if(p.alt<20)return;
+      let mp=0;if(S.m.alt>0){mp=S.il*SENS[o[5]];if(sep(ra,dec,S.m.ra,S.m.dec)<35)mp*=1.2}
+      const v=altS(p.alt)*(1-Math.min(.95,mp))*S.clear;if(v>bv){bv=v;bt={t:S.t,alt:p.alt,az:p.az,moon:S.m.alt>0}}
+    });
+    if(bt)res.push({name:o[0],id:o[1],type:TYPE[o[5]],kind:o[5],focal:o[6],tip:o[7],mag:o[4],score:bv*clamp((12-o[4])/9,.25,1),...bt});
+  });
+  Object.keys(PLANETS).forEach(n=>{
+    let bv=0,bt=null;
+    samples.forEach(S=>{const e=planetEq(n,S.t),p=altAz(e.ra,e.dec,S.t,loc.lat,loc.lon);if(p.alt<15)return;
+      const v=altS(p.alt)*S.clear;if(v>bv){bv=v;bt={t:S.t,alt:p.alt,az:p.az}}});
+    if(bt)res.push({name:n,id:"Planet",type:"Planet",kind:"planet",focal:"1500 mm+ (Barlow)",tip:PLANETS[n].tip,score:bv*PLANETS[n].w*.95,...bt});
+  });
+  // the Moon itself when it's bright
+  let bv=0,bt=null;samples.forEach(S=>{if(S.m.alt>15&&S.il>.3){const v=altS(S.m.alt)*S.clear*.85;if(v>bv){bv=v;bt={t:S.t,alt:S.m.alt,az:S.m.az}}}});
+  if(bt)res.push({name:"The Moon",id:"Moon",type:"Moon",kind:"moon",focal:"600 mm+",tip:"Shoot along the terminator, where shadows show crater depth. Start around 1/250 s, ISO 100–200, and stack short video for detail.",score:bv,...bt});
+  return res.sort((a,b)=>b.score-a.score);
+}
+function why(p,il){
+  if(p.kind==="planet")return`${p.name} is well placed tonight, and planets aren't bothered by moonlight.`;
+  if(p.kind==="moon")return`The moon is ${Math.round(il*100)}% lit and washing out faint targets, so make it the subject.`;
+  const moon=il>.5&&p.moon?` It holds up against tonight's ${Math.round(il*100)}% moon${["emission","snr","planetary"].includes(p.kind)?" (a narrowband or dual-band filter helps)":""}.`:il<.25?" The moon is dim, so faint detail will show.":"";
+  return`${p.type}, magnitude ${p.mag}, climbing to ${Math.round(p.alt)}° tonight.${moon}`;
+}
+function render(){
+  if(!loc)return;
+  $("app").hidden=false;
+  const t0=nightStart(0),ev=nightEvents(t0,loc.lat,loc.lon);
+  const mid=(ev.set&&ev.rise)?(ev.set+ev.rise)/2:t0+12*3600e3;
+  const il=moonIllum(mid),np=nextPhases(Date.now());
+  $("moonsvg").innerHTML=moonSVG(il.phase);
+  $("phaseName").textContent=phaseName(il.phase);
+  $("nightlabel").textContent="Night of "+fmtD(t0);
+  const mUpAtDusk=ev.set&&moonPos(ev.set,loc.lat,loc.lon).alt>0;
+  $("phaseSub").textContent=`${Math.round(il.frac*100)}% lit · day ${(il.phase*29.53).toFixed(1)} of 29.5 · `+
+    (ev.mrise||ev.mset?[ev.mrise&&"rises "+fmtT(ev.mrise),ev.mset&&"sets "+fmtT(ev.mset)].filter(Boolean).join(", "):mUpAtDusk?"up all night":"down all night");
+  $("sunline").textContent=`Sunset ${ev.set?fmtT(ev.set):"—"} · full dark ${ev.astD?fmtT(ev.astD)+"–"+fmtT(ev.astA||ev.rise):"none tonight"} · sunrise ${ev.rise?fmtT(ev.rise):"—"}`;
+
+  const hours=wx?buildHours():[];
+  const nh=nightHours(hours,t0,ev);
+  // timeline
+  if(nh.length){
+    const S=summarize(nh);
+    const[dv,dc]=verdict(S.ds),mwVal=S.coreMax>5?S.mw:Math.round(S.band*.6),[mv,mc]=verdict(mwVal);
+    $("dsN").textContent=S.ds;$("dsT").textContent=dv;$("dsT").className="tag "+dc;
+    $("mwN").textContent=mwVal;$("mwT").textContent=mv;$("mwT").className="tag "+mc;
+    $("window").innerHTML=(S.best?`<b>Best window:</b> ${fmtT(S.best.s)} – ${fmtT(S.best.e)}`:`<b>No clear window</b> tonight with good imaging odds.`)+
+      (S.coreMax>5?"":`<div class="mute sm" style="margin-top:4px">Milky Way core stays below the horizon during full dark; score is for the fainter winter band. The core returns to pre-dawn skies around March.</div>`);
+    const cells=(id,f)=>$(id).innerHTML=nh.map(f).join("");
+    cells("tlScore",h=>`<div class="c"><div class="b" style="background:${sc100(h.ds)}" title="${fmtT(h.t)}: score ${h.ds}"></div></div>`);
+    cells("tlCloud",h=>`<div class="c"><div class="d" style="background:rgb(${Math.round(20+213*h.cloud/100)},${Math.round(40+197*h.cloud/100)},${Math.round(110+135*h.cloud/100)})"></div></div>`);
+    cells("tlDark",h=>`<div class="c"><div class="d" style="background:${h.sun<=-18?"#05070c":h.sun<=-12?"#1b2440":h.sun<=-6?"#3d4f80":"#8fa3d0"};border:1px solid #2a3350"></div></div>`);
+    cells("tlMoon",h=>`<div class="c"><div class="m" style="background:${h.moonAlt>0?`rgba(242,196,107,${(.25+.75*h.ill).toFixed(2)})`:"transparent"}"></div></div>`);
+    cells("tlHour",(h,i)=>`<div class="c"><div class="h">${i%2?"":fmtH(h.t)}</div></div>`);
+    renderCats(S,il,ev);renderTable(nh);
+  }else{
+    ["dsN","mwN"].forEach(i=>$(i).textContent="–");["dsT","mwT"].forEach(i=>{$(i).textContent="";$(i).className="tag"});
+    $("window").textContent=wx?"No forecast hours for tonight yet.":"Weather unavailable. Tap Refresh to retry.";
+    ["tlScore","tlCloud","tlDark","tlMoon","tlHour"].forEach(i=>$(i).innerHTML="");
+    renderCats(null,il,ev);$("hourly").innerHTML="";
+  }
+  // pick
+  const T=bestTargets(t0,ev,nh);
+  if(T.length){
+    const p=T[0];
+    $("pName").textContent=p.name+(p.id&&!["Planet","Moon"].includes(p.id)?" ("+p.id+")":"");
+    $("pType").textContent=`${p.type} · ${p.focal}`;
+    $("pTime").textContent=fmtT(p.t);$("pAlt").textContent=Math.round(p.alt)+"°";$("pDir").textContent=compass(p.az)+" "+Math.round(p.az)+"°";
+    $("pWhy").textContent=why(p,il.frac);$("pTip").textContent=p.tip;
+    $("pAlts").innerHTML=T.slice(1,6).map(o=>`<div class="alt"><span><b>${esc(o.name)}</b> <span class="mute">${esc(o.id&&!["Planet","Moon"].includes(o.id)?o.id+" · ":"")}${esc(o.type)}</span></span><span class="pill">${fmtT(o.t)} · ${Math.round(o.alt)}° ${compass(o.az)}</span></div>`).join("");
+  }else{$("pName").textContent="Nothing well placed";$("pType").textContent="";$("pWhy").textContent="Not enough darkness tonight at this location.";$("pTip").textContent="";$("pAlts").innerHTML="";["pTime","pAlt","pDir"].forEach(i=>$(i).textContent="—")}
+  renderOutlook(hours,np);
+}
+function bar(label,v,max,txt){return`<div class="bar"><span>${label}</span><div class="tr"><i style="width:${clamp(v/max*100,0,100).toFixed(0)}%"></i></div><span>${txt}</span></div>`}
+function dots(v){return`<div class="dots">${[1,2,3,4,5].map(i=>`<i style="${i<=Math.round(v)?"background:"+sc(v):""}"></i>`).join("")}</div>`}
+function renderCats(S,il,ev){
+  const c=[];
+  if(S){
+    c.push(`<div class="card cat"><div class="mute sm">Cloud cover</div><div class="big">${Math.round(S.cloud)}%</div><div class="sub">${S.cloud<15?"Clear skies":S.cloud<40?"Mostly clear":S.cloud<70?"Partly cloudy":"Mostly cloudy"} during dark hours</div><div class="bars">${bar("Low",S.lo,100,Math.round(S.lo)+"%")}${bar("Mid",S.mid,100,Math.round(S.mid)+"%")}${bar("High",S.hi,100,Math.round(S.hi)+"%")}</div></div>`);
+    c.push(`<div class="card cat"><div class="mute sm">Seeing (steadiness)</div><div class="big">${SEEL[Math.round(S.seeing)]}</div>${dots(S.seeing)}<div class="sub" style="margin-top:8px">Jet stream ${isFinite(S.jet)?Math.round(S.jet)+" mph":"n/a"} · surface wind ${Math.round(S.wind)} mph. ${S.seeing>=4?"Good for planets and small targets.":S.seeing>=3?"Fine for wide-field work.":"Stars will twinkle and bloat; stick to wide fields."}</div></div>`);
+    c.push(`<div class="card cat"><div class="mute sm">Transparency</div><div class="big">${SEEL[Math.round(S.transp)]}</div>${dots(S.transp)}<div class="sub" style="margin-top:8px">Humidity ${Math.round(S.rh)}% · high cloud ${Math.round(S.hi)}%${S.aod!=null?" · aerosols "+S.aod.toFixed(2):""}. ${S.transp>=4?"Faint nebulae and galaxies will show.":S.transp>=3?"Some haze; bright targets fine.":"Hazy; faint detail will wash out."}</div></div>`);
+    const risk=S.spread<=3?["High","Optics will dew up fast. Run dew heaters from the start."]:S.spread<=7?["Moderate","Dew heater or shield recommended."]:["Low","Dew unlikely."];
+    c.push(`<div class="card cat"><div class="mute sm">Dew & temperature</div><div class="big">${Math.round(S.tmin)}°F low</div><div class="sub">Dew point ${Math.round(S.dew)}°F · closest spread ${Math.max(0,Math.round(S.spread))}°F</div><div class="sub" style="margin-top:6px"><b style="color:var(--ink)">Dew risk: ${risk[0]}.</b> ${risk[1]}${S.tmin<=32&&S.spread<=5?" Frost likely on gear.":""}</div></div>`);
+  }
+  const free=ev.astD?moonFreeDark(ev):null;
+  c.push(`<div class="card cat"><div class="mute sm">Moon</div><div class="big">${Math.round(il.frac*100)}% lit</div><div class="sub">${phaseName(il.phase)}${ev.mrise?" · rises "+fmtT(ev.mrise):""}${ev.mset?" · sets "+fmtT(ev.mset):""}</div><div class="sub" style="margin-top:6px">${free!=null?`<b style="color:var(--ink)">${free.toFixed(1)} h</b> of moon-free full darkness tonight.`:""}</div></div>`);
+  $("cats").innerHTML=c.join("");
+}
+function moonFreeDark(ev){
+  const a=ev.astD,b=ev.astA||ev.rise;if(!a||!b)return 0;let n=0;
+  for(let t=a;t<b;t+=10*60e3)if(moonPos(t,loc.lat,loc.lon).alt<0)n++;
+  return n/6;
+}
+function renderTable(nh){
+  const cell=(v,txt)=>`<td class="cell" style="background:${sc(v)};color:${v>=3.5?"#fff":"#141821"}">${txt}</td>`;
+  $("hourly").innerHTML=`<thead><tr><th>Time</th><th>Score</th><th>Cloud</th><th>Low/Mid/High</th><th>Seeing</th><th>Transp.</th><th>Moon</th><th>Temp</th><th>Dew pt</th><th>Dew risk</th><th>Wind</th></tr></thead><tbody>`+
+  nh.map(h=>{const spread=h.temp-h.dew,dr=spread<=3?"High":spread<=7?"Mod":"Low";
+    return`<tr class="${h.sun<=-18?"dark":""}"><td>${fmtT(h.t)}</td>${cell(1+h.ds/25,h.ds)}${cell(5-h.cloud/25,Math.round(h.cloud)+"%")}<td>${Math.round(h.lo)}/${Math.round(h.mid)}/${Math.round(h.hi)}</td>${cell(h.seeing,h.seeing)}${cell(h.transp,h.transp)}<td>${h.moonAlt>0?Math.round(h.moonAlt)+"° up":"down"}</td><td>${Math.round(h.temp)}°</td><td>${Math.round(h.dew)}°</td><td>${dr}</td><td>${Math.round(h.wind)} mph</td></tr>`}).join("")+"</tbody>";
+}
+function renderOutlook(hours,np){
+  const out=[];
+  for(let i=0;i<3;i++){
+    const t0=nightStart(i),ev=nightEvents(t0,loc.lat,loc.lon),mid=(ev.set&&ev.rise)?(ev.set+ev.rise)/2:t0+12*3600e3,il=moonIllum(mid);
+    const nh=nightHours(hours,t0,ev);
+    if(nh.length>=6){const S=summarize(nh),[v,c]=verdict(S.ds);
+      out.push(`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>${i===0?"Tonight":fmtD(t0)}</h3><span class="tag ${c}">${v} · ${S.ds}</span></div>
+      <div class="row"><span class="mute">Cloud cover</span><span>${Math.round(S.cloud)}%</span></div>
+      <div class="row"><span class="mute">Seeing</span><span>${SEEL[Math.round(S.seeing)]}</span></div>
+      <div class="row"><span class="mute">Transparency</span><span>${SEEL[Math.round(S.transp)]}</span></div>
+      <div class="row"><span class="mute">Low / dew point</span><span>${Math.round(S.tmin)}° / ${Math.round(S.dew)}°F</span></div>
+      <div class="row"><span class="mute">Moon</span><span>${Math.round(il.frac*100)}% · ${phaseName(il.phase)}</span></div>
+      <div class="row"><span class="mute">Best window</span><span>${S.best?fmtT(S.best.s)+"–"+fmtT(S.best.e):"none"}</span></div></div>`);
+    }
+  }
+  out.push(`<div class="card"><h3>Coming up</h3>
+    <div class="row"><span class="mute">Next new moon</span><span>${np.nw?fmtD(np.nw):"—"}</span></div>
+    <div class="row"><span class="mute">Next full moon</span><span>${np.full?fmtD(np.full):"—"}</span></div>
+    <div class="row"><span class="mute">Darkest nights</span><span>${np.nw?fmtD(np.nw-3*dayMs)+" – "+fmtD(np.nw+3*dayMs):"—"}</span></div></div>`);
+  $("outlook").innerHTML=out.join("");
+}
+
+// ---------- events ----------
+$("sform").addEventListener("submit",e=>{e.preventDefault();search($("q").value)});
+$("gps").addEventListener("click",gps);
+$("refresh").addEventListener("click",()=>loc?refresh():gps());
+const setRed=on=>{document.body.classList.toggle("red",on);$("redbtn").setAttribute("aria-pressed",on);store.set("cn-red",on)};
+$("redbtn").addEventListener("click",()=>setRed(!document.body.classList.contains("red")));
+setRed(!!store.get("cn-red"));
+if(loc)refresh();
+}
+</script>
+</body>
+</html>
